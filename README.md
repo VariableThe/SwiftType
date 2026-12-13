@@ -48,7 +48,7 @@ For detailed technical design, mathematical ranking formulas, and pipeline stage
 
 ### Prerequisites
 
-- **macOS 13.0 Ventura** or later (macOS 15.0 Sequoia recommended)
+- **macOS 15.0 Sequoia or later** on an **Apple silicon** Mac for the downloadable build
 - **Xcode 16.0+** / **Swift 6.0+ Toolchain** (`swift --version`) if compiling from source
 
 ---
@@ -57,32 +57,20 @@ For detailed technical design, mathematical ranking formulas, and pipeline stage
 
 ### Option 1: Homebrew Cask (Recommended)
 
-You can easily install SwiftType via our Homebrew tap:
+Install from the [VariableThe tap](https://github.com/VariableThe/homebrew-tap):
 
 ```bash
-brew tap VariableThe/SwiftType https://github.com/VariableThe/SwiftType
-brew install --cask swifttype
+brew tap variablethe/tap
+brew install --cask variablethe/tap/swifttype
 ```
-
-Our Homebrew Cask automatically clears macOS Gatekeeper quarantine flags (`xattr -cr`) during postflight installation.
 
 ### Option 2: Manual Download (`.zip`)
 
-1. Download the latest `SwiftType.zip` release from [GitHub Releases](https://github.com/VariableThe/SwiftType/releases).
-2. Unzip the archive and move `SwiftType.app` to your `/Applications` folder:
-   ```bash
-   unzip SwiftType.zip
-   mv build/SwiftType.app /Applications/
-   ```
-3. **Clear macOS Gatekeeper Quarantine (`xattr`)**:
-   Because SwiftType is distributed as a self-hosted binary outside the Mac App Store, macOS Gatekeeper may flag it. Run the following terminal command to remove the quarantine attribute before launching:
-   ```bash
-   xattr -cr /Applications/SwiftType.app
-   ```
-4. Launch SwiftType:
-   ```bash
-   open /Applications/SwiftType.app
-   ```
+1. Download `SwiftType.zip` from [GitHub Releases](https://github.com/VariableThe/SwiftType/releases).
+2. Compare `shasum -a 256 SwiftType.zip` with the SHA-256 digest on that release.
+3. Double-click the archive in Finder and drag `SwiftType.app` into Applications.
+
+The release is ad hoc signed, not Developer ID signed or notarized. If macOS blocks it, review the source and build it locally instead.
 
 ### Option 3: Building from Source
 
@@ -94,8 +82,7 @@ Our Homebrew Cask automatically clears macOS Gatekeeper quarantine flags (`xattr
 
 2. Build and bundle the macOS application using our build script:
    ```bash
-   chmod +x scripts/bundle_app.sh
-   ./scripts/bundle_app.sh 1.0.0
+   ./scripts/bundle_app.sh
    ```
    This will produce `build/SwiftType.app` and `build/SwiftType.zip`.
 

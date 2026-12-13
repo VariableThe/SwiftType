@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-1.0.0}"
+cd "$(dirname "$0")/.."
+VERSION="${1-1.0.9}"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Expected a numeric version such as 1.0.9" >&2
+    exit 2
+fi
 BUILD_DIR="build"
 APP_DIR="${BUILD_DIR}/SwiftType.app"
 CONTENTS_DIR="${APP_DIR}/Contents"
@@ -23,11 +28,8 @@ rm -rf "${APP_DIR}" "${BUILD_DIR}/SwiftType.zip" "${ICONSET_DIR}"
 mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}" "${LOGOS_RESOURCES_DIR}"
 
 echo "==> Copying binary into application bundle..."
-if [ -f ".build/arm64-apple-macosx/release/SwiftType" ]; then
-    cp ".build/arm64-apple-macosx/release/SwiftType" "${MACOS_DIR}/SwiftType"
-else
-    cp ".build/release/SwiftType" "${MACOS_DIR}/SwiftType"
-fi
+BIN_DIR="$(swift build -c release --arch arm64 --show-bin-path)"
+cp "${BIN_DIR}/SwiftType" "${MACOS_DIR}/SwiftType"
 chmod +x "${MACOS_DIR}/SwiftType"
 
 if [ -d "${LOGOS_SOURCE_DIR}" ]; then
@@ -83,7 +85,7 @@ cat <<EOF > "${CONTENTS_DIR}/Info.plist"
 	<key>CFBundleVersion</key>
 	<string>${VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
-	<string>13.0</string>
+	<string>15.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAccessibilityUsageDescription</key>
@@ -96,9 +98,24 @@ cat <<EOF > "${CONTENTS_DIR}/Info.plist"
 </plist>
 EOF
 
-echo "==> Zipping application bundle..."
-cd "${BUILD_DIR}"
-zip -r -y SwiftType.zip SwiftType.app
-cd ..
+echo "==> Ad hoc signing and archiving SwiftType..."
+codesign --force --sign - "${APP_DIR}"
+ditto -c -k --sequesterRsrc --keepParent "${APP_DIR}" "${BUILD_DIR}/SwiftType.zip"
+
+echo "==> Verifying the archived app..."
+CHECK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/swifttype.XXXXXXXX")"
+trap 'rm -rf "$CHECK_DIR"' EXIT
+ditto -x -k "${BUILD_DIR}/SwiftType.zip" "$CHECK_DIR"
+EXTRACTED_APP="$CHECK_DIR/SwiftType.app"
+PLIST="$EXTRACTED_APP/Contents/Info.plist"
+BINARY="$EXTRACTED_APP/Contents/MacOS/SwiftType"
+
+plutil -lint "$PLIST"
+[[ "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" == "$VERSION" ]]
+[[ "$(plutil -extract LSMinimumSystemVersion raw "$PLIST")" == "15.0" ]]
+[[ "$(plutil -extract CFBundleExecutable raw "$PLIST")" == "SwiftType" ]]
+[[ -x "$BINARY" && "$(lipo -archs "$BINARY")" == "arm64" ]]
+codesign --verify --strict "$EXTRACTED_APP"
+shasum -a 256 "${BUILD_DIR}/SwiftType.zip"
 
 echo "==> Build complete! Artifact generated at ${BUILD_DIR}/SwiftType.zip"

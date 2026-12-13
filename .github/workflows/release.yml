@@ -1,41 +1,58 @@
 name: Release
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-release:
-    name: Build macOS Application & Create Release
-    runs-on: macos-latest
+  build:
+    name: Test and verify macOS archive
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Swift tests
+        run: swift test
+
+      - name: Build and verify the app from the ZIP
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            ./scripts/bundle_app.sh "${GITHUB_REF_NAME#v}"
+          else
+            ./scripts/bundle_app.sh
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SwiftType-macOS
+          path: build/SwiftType.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish verified archive
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SwiftType-macOS
 
-      - name: Set up Xcode Developer Path
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-
-      - name: Extract Version from Tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
-
-      - name: Build and Bundle SwiftType.app
-        run: |
-          chmod +x scripts/bundle_app.sh
-          ./scripts/bundle_app.sh "${VERSION}"
-
-      - name: Create or Update GitHub Release
+      - name: Create a new release without replacing existing assets
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release create "${GITHUB_REF_NAME}" \
-              --title "SwiftType ${VERSION}" \
-              --generate-notes \
-              --verify-tag
-          fi
-
-          gh release upload "${GITHUB_REF_NAME}" build/SwiftType.zip --clobber
+          gh release create "$GITHUB_REF_NAME" SwiftType.zip \
+            --verify-tag --generate-notes --title "SwiftType ${GITHUB_REF_NAME#v}"
