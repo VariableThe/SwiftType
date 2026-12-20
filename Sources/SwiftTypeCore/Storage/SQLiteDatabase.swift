@@ -288,6 +288,17 @@ public final class SQLiteDatabase: @unchecked Sendable {
     }
 
     // MARK: - UserWords (Personal Dictionary)
+    /// Checks one saved personal-dictionary entry using the word index.
+    func containsUserWord(_ word: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let sql = "SELECT 1 FROM UserWords WHERE word = ? LIMIT 1;"
+        guard let stmt = prepareStatement(sql) else { return false }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, (word.lowercased() as NSString).utf8String, -1, SQLITE_TRANSIENT)
+        return sqlite3_step(stmt) == SQLITE_ROW
+    }
+
     public func addUserWord(_ word: String) throws {
         let sql = "INSERT OR REPLACE INTO UserWords (word, added_at, use_count) VALUES (?, ?, 1);"
         try runQuery(sql, bindings: [word.lowercased(), Date().timeIntervalSince1970])

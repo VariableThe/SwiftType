@@ -47,7 +47,8 @@ To guarantee $< 5\text{ms}$ latency while maintaining high precision, SwiftType 
 ```
 
 ### Stage 1: Exact Match & Exemption Check
-- If the token matches any active dictionary exact entry, user custom word, or regex/casing exemption (e.g., URLs, emails, camelCase variables like `funcName` or `user_id`), the engine immediately short-circuits. Total latency: $\approx 0.05\text{ms}$.
+- If the token matches any active dictionary exact entry, user custom word, or regex/casing exemption (e.g., URLs, emails, camelCase variables like `funcName` or `user_id`), the engine immediately short-circuits.
+- Saved personal words are checked via the indexed SQLite word column, not loaded into the fuzzy indexes on launch. This protects words as typed without increasing the size of the launch-time fuzzy indexes. Newly indexed words in the current session can still become fuzzy suggestions.
 
 ### Stage 2: SymSpell Symmetric Delete ($O(1)$)
 - Generates all symmetric deletions of the input word up to edit distance $k=2$.

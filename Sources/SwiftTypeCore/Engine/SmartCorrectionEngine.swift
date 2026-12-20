@@ -58,7 +58,7 @@ public final class SmartCorrectionEngine: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// Pre-indexes built-in and user dictionary words into SymSpell and BK-Tree.
+    /// Pre-indexes the built-in dictionaries into SymSpell and BK-Tree.
     public func prepareIndexIfNeeded() {
         lock.lock()
         if isIndexed {
@@ -68,8 +68,7 @@ public final class SmartCorrectionEngine: @unchecked Sendable {
         lock.unlock()
 
         try? dictionaries.seedDefaultDictionariesIfNeeded()
-        // User words are indexed as they are added; index the stored ones too so they survive a relaunch.
-        let words = dictionaries.allCachedWords() + database.getAllUserWords()
+        let words = dictionaries.allCachedWords()
         symSpell.indexWords(words)
         bkTree.insertBatch(words)
 
@@ -219,18 +218,19 @@ public struct ExactLookupStage: CorrectionStage {
     public func process(input: String, contextBefore: [String], currentCandidates: [CorrectionCandidate], engine: SmartCorrectionEngine) -> [CorrectionCandidate] {
         let lower = input.lowercased()
         
-        // First check User Frequency model override (e.g. user typed "Raycast" 5000 times, and currently typed "Raycats")
-        if let exempted = KeyboardModel.commonTypoExemptions[lower] {
-            // Immediate exemption boost
-            let candidate = CorrectionCandidate(word: exempted, confidence: 0.99, editDistance: 1, sourceStage: stageName)
-            return [candidate]
-        }
+        let exemption = KeyboardModel.commonTypoExemptions[lower]
+        let exact = CorrectionCandidate(word: input, confidence: 1.0, editDistance: 0, sourceStage: stageName)
 
-        // Check if input exactly exists in built-in dictionaries or user dictionary
-        if engine.dictionaries.exactFrequency(for: lower) != nil {
-            // Check if there is an overwhelmingly popular user word that is 1 transposition/edit away
-            // For O(1) efficiency, if the exact word is valid, we emit it as 1.0 confidence
-            return [CorrectionCandidate(word: input, confidence: 1.0, editDistance: 0, sourceStage: stageName)]
+        // Ordinary built-in hits don't need a database lookup. Only an explicit
+        // personal-dictionary entry takes precedence over the common-typo map.
+        if exemption == nil, engine.dictionaries.exactFrequency(for: lower) != nil {
+            return [exact]
+        }
+        if engine.database.containsUserWord(lower) {
+            return [exact]
+        }
+        if let exemption {
+            return [CorrectionCandidate(word: exemption, confidence: 0.99, editDistance: 1, sourceStage: stageName)]
         }
         return currentCandidates
     }
