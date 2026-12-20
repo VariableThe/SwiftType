@@ -160,4 +160,36 @@ final class SmartCorrectionEngineTests: XCTestCase {
         XCTAssertNotNil(singleI)
         XCTAssertEqual(singleI?.word, "I")
     }
+
+    func testUserWordsAreNotCorrectedAfterRelaunch() throws {
+        // "raycats" is one transposition away from the built-in "raycast".
+        try db.addUserWord("raycats")
+
+        // The app builds a new engine over the same database on every launch.
+        let relaunched = SmartCorrectionEngine(database: db, dictionaries: BuiltinDictionaries(database: db))
+        relaunched.prepareIndexIfNeeded()
+
+        XCTAssertNil(relaunched.evaluate(word: "raycats", threshold: 0.95))
+        XCTAssertNil(relaunched.evaluate(word: "Raycats", threshold: 0.95, externalCandidates: ["Raycast"]))
+        XCTAssertNil(relaunched.evaluate(word: "RAYCATS", threshold: 0.95))
+        XCTAssertFalse(relaunched.symSpell.lookup("raycats").contains("raycats"))
+        XCTAssertFalse(relaunched.bkTree.search(query: "raycats", maxDistance: 0).contains { $0.0 == "raycats" })
+
+        try db.removeUserWord("raycats")
+        XCTAssertEqual(relaunched.evaluate(word: "raycats", threshold: 0.95)?.word, "raycast")
+    }
+
+    func testSavedUserWordOverridesCommonTypoButNotExplicitReplacement() throws {
+        XCTAssertEqual(engine.evaluate(word: "Teh")?.word, "The")
+        try db.addUserWord("Teh")
+        XCTAssertNil(engine.evaluate(word: "Teh", externalCandidates: ["the"]))
+        try db.setIgnoreRule(for: "teh", type: .alwaysReplace, replacement: "then")
+        XCTAssertEqual(engine.evaluate(word: "Teh")?.word, "Then")
+    }
+
+    func testSavedWordCanBeCapitalizedWhenItsInitialExpands() throws {
+        try db.addUserWord("ßeta")
+        XCTAssertNil(engine.evaluate(word: "ßeta"))
+        XCTAssertEqual(engine.evaluate(word: "ßeta", isStartOfSentenceOrLine: true)?.word, "SSeta")
+    }
 }
