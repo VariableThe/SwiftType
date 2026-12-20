@@ -101,12 +101,9 @@ public final class SmartCorrectionEngine: @unchecked Sendable {
         // 2. Title case check or Auto-capitalization check:
         // If the original input started with a capital letter ("Teh", "Recieve"), or if we are at start of sentence/line
         let firstLetterIsUpper = originalInput.first?.isUppercase == true
-        if firstLetterIsUpper || isStartOfSentenceOrLine {
-            var chars = Array(candidate)
-            if let first = chars.first {
-                chars[0] = Character(String(first).uppercased())
-                return String(chars)
-            }
+        if (firstLetterIsUpper || isStartOfSentenceOrLine), let first = candidate.first {
+            // Unicode capitalization can expand an initial grapheme (for example, ß to SS).
+            return String(first).uppercased() + String(candidate.dropFirst())
         }
         
         return candidate

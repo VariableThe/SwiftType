@@ -186,4 +186,10 @@ final class SmartCorrectionEngineTests: XCTestCase {
         try db.setIgnoreRule(for: "teh", type: .alwaysReplace, replacement: "then")
         XCTAssertEqual(engine.evaluate(word: "Teh")?.word, "Then")
     }
+
+    func testSavedWordCanBeCapitalizedWhenItsInitialExpands() throws {
+        try db.addUserWord("ßeta")
+        XCTAssertNil(engine.evaluate(word: "ßeta"))
+        XCTAssertEqual(engine.evaluate(word: "ßeta", isStartOfSentenceOrLine: true)?.word, "SSeta")
+    }
 }
