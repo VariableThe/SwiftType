@@ -511,6 +511,12 @@ public final class SQLiteDatabase: @unchecked Sendable {
         try runQuery(sql, bindings: [])
     }
 
+    /// Counts a word added to the user dictionary without recording a correction or a latency sample.
+    public func recordLearnedWord() throws {
+        let sql = "UPDATE Statistics SET words_learned = words_learned + 1 WHERE id = 1;"
+        try runQuery(sql, bindings: [])
+    }
+
     // MARK: - Settings
     public func setSetting(key: String, value: String) throws {
         let sql = "INSERT OR REPLACE INTO Settings (key, value) VALUES (?, ?);"

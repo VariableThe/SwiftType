@@ -46,6 +46,21 @@ final class AutoLearningTests: XCTestCase {
         XCTAssertTrue(db.getAllUserWords().contains(unknownWord))
     }
 
+    func testLearnedWordsAreNotCountedAsCorrections() {
+        settings.enableLearning = true
+        settings.learningThreshold = 3
+
+        for _ in 0..<3 {
+            learningManager.observeUncorrectedWord("mycustomslang")
+        }
+        learningManager.approveSuggestion(PendingWordSuggestion(word: "pendingword", useCount: 3, firstObserved: 0))
+
+        let stats = db.getStatistics()
+        XCTAssertEqual(stats.wordsLearned, 2)
+        XCTAssertEqual(stats.correctionsLifetime, 0)
+        XCTAssertEqual(stats.totalLatencyCount, 0)
+    }
+
     @MainActor
     func testPendingSuggestionWhenAutoLearnDisabled() async throws {
         settings.enableLearning = false

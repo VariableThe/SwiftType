@@ -73,7 +73,7 @@ public final class AutoLearningManager: ObservableObject, @unchecked Sendable {
         engine.indexNewWord(word)
 
         // Record metrics
-        try? database.recordCorrectionEvent(latencyMs: 0.1, learnedWord: true)
+        try? database.recordLearnedWord()
     }
 
     private func addPendingSuggestion(word: String, count: Int, firstObserved: TimeInterval) {
@@ -89,7 +89,7 @@ public final class AutoLearningManager: ObservableObject, @unchecked Sendable {
         try? database.addUserWord(suggestion.word)
         try? database.recordWordUsage(suggestion.word)
         engine.indexNewWord(suggestion.word)
-        try? database.recordCorrectionEvent(latencyMs: 0.1, learnedWord: true)
+        try? database.recordLearnedWord()
 
         DispatchQueue.main.async {
             self.pendingSuggestions.removeAll(where: { $0.id == suggestion.id })
