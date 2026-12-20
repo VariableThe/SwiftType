@@ -160,4 +160,16 @@ final class SmartCorrectionEngineTests: XCTestCase {
         XCTAssertNotNil(singleI)
         XCTAssertEqual(singleI?.word, "I")
     }
+
+    func testUserWordsAreNotCorrectedAfterRelaunch() throws {
+        // "raycats" is one transposition away from the built-in "raycast".
+        try db.addUserWord("raycats")
+
+        // The app builds a new engine over the same database on every launch.
+        let relaunched = SmartCorrectionEngine(database: db, dictionaries: BuiltinDictionaries(database: db))
+        relaunched.prepareIndexIfNeeded()
+
+        XCTAssertNil(relaunched.evaluate(word: "raycats", threshold: 0.95))
+        XCTAssertNil(relaunched.evaluate(word: "Raycats", threshold: 0.95))
+    }
 }

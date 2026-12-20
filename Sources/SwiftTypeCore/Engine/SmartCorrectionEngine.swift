@@ -58,7 +58,7 @@ public final class SmartCorrectionEngine: @unchecked Sendable {
         lock.unlock()
     }
 
-    /// Pre-indexes dictionary words into SymSpell and BK-Tree for sub-millisecond query execution.
+    /// Pre-indexes built-in and user dictionary words into SymSpell and BK-Tree.
     public func prepareIndexIfNeeded() {
         lock.lock()
         if isIndexed {
@@ -68,7 +68,8 @@ public final class SmartCorrectionEngine: @unchecked Sendable {
         lock.unlock()
 
         try? dictionaries.seedDefaultDictionariesIfNeeded()
-        let words = dictionaries.allCachedWords()
+        // User words are indexed as they are added; index the stored ones too so they survive a relaunch.
+        let words = dictionaries.allCachedWords() + database.getAllUserWords()
         symSpell.indexWords(words)
         bkTree.insertBatch(words)
 
