@@ -2,9 +2,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-VERSION="${1-1.0.9}"
+VERSION="${1-1.0.10}"
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Expected a numeric version such as 1.0.9" >&2
+    echo "Expected a numeric version such as 1.0.10" >&2
     exit 2
 fi
 BUILD_DIR="build"
