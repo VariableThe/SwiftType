@@ -29,11 +29,14 @@ jobs:
           else
             ./scripts/bundle_app.sh
           fi
+          cd build && shasum -a 256 SwiftType.zip > SwiftType.zip.sha256
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SwiftType-macOS
-          path: build/SwiftType.zip
+          path: |
+            build/SwiftType.zip
+            build/SwiftType.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
@@ -54,5 +57,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" SwiftType.zip \
+          sha256sum --check SwiftType.zip.sha256
+          gh release create "$GITHUB_REF_NAME" SwiftType.zip SwiftType.zip.sha256 \
             --verify-tag --generate-notes --title "SwiftType ${GITHUB_REF_NAME#v}"
